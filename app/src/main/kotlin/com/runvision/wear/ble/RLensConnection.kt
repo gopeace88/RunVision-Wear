@@ -163,7 +163,7 @@ class RLensConnection(
         // ★ v1.0.2: 5개 메트릭만 전송 (Current Time 제거, Sport Time 사용)
         writeQueue.clear()
         writeQueue.add(WriteEntry(exerciseChar, RLensProtocol.createExerciseTimePacket(metrics.elapsedSeconds)))  // ⭐ Sport Time (0x03)
-        writeQueue.add(WriteEntry(exerciseChar, RLensProtocol.createPacePacket(metrics.paceSecondsPerKm)))        // Pace
+        writeQueue.add(WriteEntry(exerciseChar, RLensProtocol.createPacePacket(RLensProtocol.encodePaceForGlass(metrics.paceSecondsPerKm))))  // Pace (글래스 표시 역산 — 러닝 전용)
         writeQueue.add(WriteEntry(exerciseChar, RLensProtocol.createHeartRatePacket(metrics.heartRate)))          // Heart Rate
         writeQueue.add(WriteEntry(exerciseChar, RLensProtocol.createCadencePacket(metrics.cadence)))              // Cadence
         writeQueue.add(WriteEntry(exerciseChar, RLensProtocol.createDistancePacket(metrics.distanceMeters.toInt()))) // Distance
