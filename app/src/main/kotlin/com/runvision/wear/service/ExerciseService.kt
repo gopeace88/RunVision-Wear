@@ -21,6 +21,7 @@ import androidx.health.services.client.data.ExerciseTrackedStatus
 import com.runvision.wear.MainActivity
 import com.runvision.wear.R
 import com.runvision.wear.ble.RLensConnection
+import com.runvision.wear.ble.RLensProtocol
 import com.runvision.wear.ble.RLensScanner
 import com.runvision.wear.data.RunningMetrics
 import com.runvision.wear.data.db.WorkoutDatabase
@@ -712,7 +713,7 @@ class ExerciseService : Service() {
                             Log.d(TAG, "rLens connected: $connected")
                             if (connected) {
                                 Log.d(TAG, "Calling sendMetrics...")
-                                conn.sendMetrics(currentMetrics)
+                                conn.sendMetrics(currentMetrics.copy(paceSecondsPerKm = RLensProtocol.encodePaceForGlass(currentMetrics.paceSecondsPerKm)))
                             } else {
                                 Log.w(TAG, "rLens NOT connected, skipping send")
                             }

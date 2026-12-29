@@ -92,30 +92,28 @@ class RLensProtocolTest {
 
     // ========== Pace/Velocity Packet Tests ==========
 
+    // createPacePacket 은 generic(값 그대로 인코딩). 역산은 encodePaceForGlass 가 담당.
     @Test
     fun `create pace packet`() {
-        val packet = RLensProtocol.createPacePacket(292)  // 4:52 min/km = 292 seconds
+        val packet = RLensProtocol.createPacePacket(292)  // 값 그대로 (292 = 0x124)
 
         assertEquals(5, packet.size)
         assertEquals(0x07.toByte(), packet[0])  // VELOCITY metric ID
-        // 292 = 0x124 -> Little Endian: 24 01 00 00
         assertEquals(0x24.toByte(), packet[1])
         assertEquals(0x01.toByte(), packet[2])
         assertEquals(0.toByte(), packet[3])
         assertEquals(0.toByte(), packet[4])
     }
 
+    // 글래스 역산: 글래스가 값÷60을 소수2자리 표시하므로 "분.초"로 보이게 역산.
     @Test
-    fun `create pace packet with slow pace`() {
-        val packet = RLensProtocol.createPacePacket(600)  // 10:00 min/km = 600 seconds
-
-        assertEquals(5, packet.size)
-        assertEquals(0x07.toByte(), packet[0])
-        // 600 = 0x258 -> Little Endian: 58 02 00 00
-        assertEquals(0x58.toByte(), packet[1])
-        assertEquals(0x02.toByte(), packet[2])
-        assertEquals(0.toByte(), packet[3])
-        assertEquals(0.toByte(), packet[4])
+    fun `encodePaceForGlass 가 글래스에서 분초로 표시된다`() {
+        fun glassDisplay(sec: Int) = "%.2f".format(RLensProtocol.encodePaceForGlass(sec) / 60.0)
+        assertEquals("5.00", glassDisplay(300))   // 5:00
+        assertEquals("5.30", glassDisplay(330))   // 5:30
+        assertEquals("4.05", glassDisplay(245))   // 4:05
+        assertEquals("5.57", glassDisplay(357))   // 5:57
+        assertEquals(0, RLensProtocol.encodePaceForGlass(0))  // 정지/0 → 0
     }
 
     // ========== Cadence Packet Tests ==========

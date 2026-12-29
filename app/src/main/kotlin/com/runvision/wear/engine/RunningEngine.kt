@@ -68,9 +68,11 @@ class RunningEngine(context: Context? = null) {
         private const val STRIDE_LENGTH_METERS = 0.78
 
         // Valid pace range for running (seconds per km)
-        // Elite: 3:00/km (180s), Slow jog: 10:00/km (600s)
+        // Elite: 3:00/km (180s), walking lower bound: 20:00/km (1200s)
+        // MAX 확대(600→1200): 8~9분/km·빠른걷기 실사용자가 게이트 밖으로 버려지던 문제 해소.
+        // Apple(watchOS RunningMetricsFilter maxPace=1200)과 통일.
         private const val MIN_PACE_SECONDS = 180   // 3:00 min/km (elite marathon)
-        private const val MAX_PACE_SECONDS = 600   // 10:00 min/km (slow jog)
+        private const val MAX_PACE_SECONDS = 1200  // 20:00 min/km (walking lower bound, Apple과 통일)
 
         // Minimum cadence to consider "running" (not walking)
         private const val MIN_RUNNING_CADENCE = 120  // steps per minute
@@ -219,8 +221,8 @@ class RunningEngine(context: Context? = null) {
 
             // Minimum 100ms to avoid division issues
             if (deltaTime > 0.1 && deltaDistance > 0) {
-                // Use AdaptivePaceCalculator for smoothed pace
-                paceSecondsPerKm = adaptivePaceCalculator.updateWithGpsDistance(deltaDistance, deltaTime)
+                // 누적거리+timestamp 전달 — AdaptivePaceCalculator가 시간윈도우 평균으로 계산(출렁임 감소)
+                paceSecondsPerKm = adaptivePaceCalculator.updateWithGpsDistance(meters, now)
 
                 // Save as last valid pace if within valid range
                 if (paceSecondsPerKm in MIN_PACE_SECONDS..MAX_PACE_SECONDS) {

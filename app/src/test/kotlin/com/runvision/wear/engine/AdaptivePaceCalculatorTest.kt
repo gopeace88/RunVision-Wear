@@ -25,8 +25,9 @@ class AdaptivePaceCalculatorTest {
         stopDetector.updateCadence(170)
         stopDetector.updateDistanceChange()
 
-        // 100m in 30 seconds = 3.33 m/s = 5:00/km = 300 seconds
-        val pace = calculator.updateWithGpsDistance(100.0, 30.0)
+        // 누적거리 윈도우: 0m@0s seed → 100m@30s = 3.33 m/s = 5:00/km = 300초
+        calculator.updateWithGpsDistance(0.0, 0L)
+        val pace = calculator.updateWithGpsDistance(100.0, 30000L)
         assertTrue("Expected ~300, got $pace", pace in 270..330)
     }
 
@@ -34,7 +35,7 @@ class AdaptivePaceCalculatorTest {
     fun `gps mode returns 0 when stopped`() {
         stopDetector.updateCadence(50) // Stopped
 
-        val pace = calculator.updateWithGpsDistance(100.0, 30.0)
+        val pace = calculator.updateWithGpsDistance(100.0, 30000L)
         assertEquals(0, pace)
     }
 
@@ -65,7 +66,7 @@ class AdaptivePaceCalculatorTest {
         stopDetector.updateDistanceChange()
 
         // First, GPS mode
-        calculator.updateWithGpsDistance(100.0, 30.0)
+        calculator.updateWithGpsDistance(100.0, 30000L)
         assertTrue(calculator.isGpsMode())
 
         // Simulate 6 seconds without GPS
@@ -81,7 +82,9 @@ class AdaptivePaceCalculatorTest {
         // Before Fix 1 this would have returned 0 because noDistanceChange fired.
         stopDetector.updateCadence(180)
         stopDetector.updateDistanceChange()
-        calculator.updateWithGpsDistance(100.0, 30.0)
+        // 윈도우는 2샘플부터 페이스 산출 → seed 후 값 확립
+        calculator.updateWithGpsDistance(0.0, 0L)
+        calculator.updateWithGpsDistance(100.0, 30000L)
 
         // GPS drops out — wait past the StopDetector 2s window
         Thread.sleep(2100)
@@ -94,7 +97,7 @@ class AdaptivePaceCalculatorTest {
     fun `reset clears all state`() {
         stopDetector.updateCadence(170)
         stopDetector.updateDistanceChange()
-        calculator.updateWithGpsDistance(100.0, 30.0)
+        calculator.updateWithGpsDistance(100.0, 30000L)
         calculator.reset()
 
         assertFalse(calculator.isGpsMode())

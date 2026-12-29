@@ -15,30 +15,32 @@ class AdaptivePaceCalculator(
 
     private var hasGps: Boolean = false
     private var lastGpsTime: Long = 0
+    private val windowedCalc = WindowedPaceCalculator()
 
     companion object {
         const val GPS_TIMEOUT_MS = 5000L  // 5 seconds
     }
 
     /**
-     * Update with GPS distance data
+     * Update with GPS distance data.
+     * 순간 델타(1000/(Δ거리/Δ시간)) 대신 누적거리 시간윈도우 평균 사용 — 콜백 타이밍 노이즈에
+     * robust하여 일정 주행 중 페이스 출렁임을 크게 줄인다. 이후 기존 PaceSmoother도 통과(2중).
      *
-     * @param distanceMeters Distance traveled in meters
-     * @param deltaTimeSeconds Time elapsed in seconds
+     * @param cumulativeMeters Cumulative distance in meters
+     * @param timeMs Sample timestamp in milliseconds
      * @return Smoothed pace in seconds per km, or 0 if stopped
      */
-    fun updateWithGpsDistance(distanceMeters: Double, deltaTimeSeconds: Double): Int {
+    fun updateWithGpsDistance(cumulativeMeters: Double, timeMs: Long): Int {
         hasGps = true
         lastGpsTime = System.currentTimeMillis()
         stopDetector.updateDistanceChange()
 
         if (stopDetector.isStopped()) return 0
-        if (deltaTimeSeconds <= 0 || distanceMeters <= 0) return smoother.getSmoothedPace()
 
-        val speedMs = distanceMeters / deltaTimeSeconds
-        val rawPace = if (speedMs > 0) (1000.0 / speedMs).toInt() else 0
+        val rawPace = windowedCalc.update(cumulativeMeters, timeMs)
+        if (rawPace > 0) return smoother.addPace(rawPace)
 
-        return smoother.addPace(rawPace)
+        return smoother.getSmoothedPace()
     }
 
     /**
@@ -87,6 +89,7 @@ class AdaptivePaceCalculator(
     fun reset() {
         hasGps = false
         lastGpsTime = 0
+        windowedCalc.reset()
         smoother.reset()
         stopDetector.reset()
     }

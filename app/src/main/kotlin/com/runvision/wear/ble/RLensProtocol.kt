@@ -1,6 +1,7 @@
 package com.runvision.wear.ble
 
 import java.util.UUID
+import kotlin.math.roundToInt
 
 /**
  * rLens BLE Protocol Implementation
@@ -81,11 +82,28 @@ object RLensProtocol {
         createPacket(METRIC_DISTANCE, meters)
 
     /**
-     * Create pace/velocity packet
+     * Create pace/velocity packet (generic — value 그대로 인코딩)
      * @param secondsPerKm Pace in seconds per kilometer (e.g., 292 = 4:52/km)
+     * ⚠️ 러닝 페이스는 글래스 표시 역산이 필요 → 호출 전 encodePaceForGlass() 적용.
+     *    (자전거는 speed×60을 그대로 전달 — 역산 금지. 그래서 변환을 여기 넣지 않는다.)
      */
     fun createPacePacket(secondsPerKm: Int): ByteArray =
         createPacket(METRIC_VELOCITY, secondsPerKm)
+
+    /**
+     * 러닝 페이스 → 글래스 표시용 역산. **러닝 전송 경로에서만 호출**(자전거 speed×60엔 쓰지 말 것).
+     * 글래스는 받은 값을 ÷60 하여 소수 2자리로 표시한다. 그대로 초를 보내면 5:57(357초)이
+     * 5.95(=357/60)로 표시돼 "분.초"로 오해된다. "분.초"처럼 보이도록:
+     *   보낼값 = round(분×60 + 초×0.6)  → 글래스 표시 = 보낼값/60 ≈ M.SS
+     *   예) 5:57 → round(300 + 34.2)=334 → 글래스 334/60=5.57
+     * ⚠️ 글래스 소수 2자리·반올림 특성상 초 표시에 ±1초 오차 가능(수용 결정됨). 정지/0은 그대로 0.
+     */
+    fun encodePaceForGlass(secondsPerKm: Int): Int {
+        if (secondsPerKm <= 0) return 0
+        val m = secondsPerKm / 60
+        val s = secondsPerKm % 60
+        return (m * 60 + s * 0.6).roundToInt()
+    }
 
     /**
      * Create heart rate packet
